@@ -535,7 +535,7 @@ const Kuis = (() => {
             "Jangan menyerah, ulangi lagi! 💪"}
         </div>
         <div class="btn-group" style="justify-content:center">
-          <button class="btn btn-primary" onclick="App.navigate('#/aqidah/kuis')">Kembali</button>
+          <button class="btn btn-primary" onclick="App.navigate(Kuis.state().jenis === 'talim' ? '#/talim' : '#/aqidah/kuis')">Kembali</button>
           <button class="btn btn-outline" onclick="App.renderPage()">Ulangi Semua</button>
           ${retryBtn}
         </div>
@@ -570,11 +570,41 @@ const Kuis = (() => {
     };
   }
 
+  function startTalimPG() {
+    state = {
+      jenis: "talim",
+      soal: shuffleArray(DATA.talimMutaallim.kuis.map(q => ({
+        id: q.id,
+        tipe: "talim",
+        pertanyaan: q.pertanyaan,
+        arab: "",
+        jawabanBenar: q.jawabanBenar,
+        opsi: shuffleArray([...q.opsi]),
+        penjelasan: q.penjelasan
+      }))),
+      index: 0, skor: 0, jawaban: [], selesai: false,
+      scope: "talim",
+      wrongIds: []
+    };
+  }
+
   // ── Save quiz result to localStorage ───────────────────────
   function saveQuizResult(jenis) {
     const progress = App.getProgress();
-    const wrongIds = (jenis === "pg" ? state.jawaban : isianState.jawaban)
+    const wrongIds = (jenis === "pg" || jenis === "talim" ? state.jawaban : isianState.jawaban)
       .filter(j => !j.benar).map(j => j.id).filter((v, i, a) => a.indexOf(v) === i);
+
+    if (jenis === "talim") {
+      if (!progress.talim) progress.talim = {};
+      progress.talim.kuis = {
+        skor: state.skor,
+        total: state.soal.length,
+        timestamp: Date.now()
+      };
+      progress.talim.viewed = true;
+      App.saveProgress(progress);
+      return;
+    }
 
     if (jenis === "pg") {
       progress.aqidah.kuisPG = {
@@ -626,6 +656,7 @@ const Kuis = (() => {
   // Public API
   return {
     startPG,
+    startTalimPG,
     renderPG,
     jawabPG,
     lanjut,

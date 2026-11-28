@@ -181,6 +181,11 @@ const App = (() => {
     else if (route === "#/talim") {
       html = renderTalim();
       pageTitle = "Ta'lim Muta'allim";
+      markTalimViewed();
+    }
+    else if (route === "#/talim/kuis") {
+      html = renderKuisTalim();
+      pageTitle = "Kuis Ta'lim";
     }
     else if (route === "#/alat") {
       html = renderComingSoon("Ilmu Alat", "Ringkasan nahwu dan sharaf akan ditambahkan setelah bab yang diujikan ditentukan.");
@@ -218,6 +223,15 @@ const App = (() => {
       ? `<div style="font-size:.8rem;color:var(--accent);margin-top:4px">⚠️ ${wrongCount} sifat masih sering salah</div>`
       : "";
 
+    // Progres Ta'lim
+    let talimDone = 0;
+    if (p.talim?.viewed) talimDone++;
+    if (p.talim?.kuis?.total > 0) talimDone++;
+    const talimPct = Math.round((talimDone / 2) * 100);
+    const talimHint = p.talim?.kuis?.total > 0
+      ? `<div style="font-size:.8rem;color:var(--text-light);margin-top:4px">Skor Kuis: ${p.talim.kuis.skor}/${p.talim.kuis.total}</div>`
+      : "";
+
     return `
       <div class="draft-warning">⚠️ DRAF — Isi materi belum dicocokkan dengan kitab di kelas</div>
 
@@ -235,8 +249,9 @@ const App = (() => {
         <div class="card">
           <div class="card-icon">📜</div>
           <div class="card-title">Ta'lim Muta'allim</div>
-          <div class="card-desc">Ringkasan 13 pasal tentang adab dan cara belajar</div>
-          <div class="progress-bar"><div class="progress-fill" style="width:0%"></div></div>
+          <div class="card-desc">Ringkasan 13 pasal adab belajar, 6 syarat ilmu, dan kuis pemahaman</div>
+          ${talimHint}
+          <div class="progress-bar"><div class="progress-fill" style="width:${talimPct}%"></div></div>
         </div>
       </a>
 
@@ -463,23 +478,51 @@ const App = (() => {
   }
 
   // ── Ta'lim Muta'allim ──────────────────────────────────────
+  function markTalimViewed() {
+    const p = getProgress();
+    if (!p.talim) p.talim = {};
+    p.talim.viewed = true;
+    saveProgress(p);
+  }
+
+  function renderKuisTalim() {
+    Kuis.startTalimPG();
+    return Kuis.renderPG();
+  }
+
   function renderTalim() {
     const info = DATA.talimMutaallim.info;
     const pasal = DATA.talimMutaallim.pasal;
     const syarat = DATA.talimMutaallim.syaratIlmu;
+    const p = getProgress();
+    const kuisInfo = p.talim?.kuis?.total > 0
+      ? `<div style="font-size:.8rem;color:var(--text-light);margin-top:4px">Terakhir: ${p.talim.kuis.skor}/${p.talim.kuis.total} benar</div>`
+      : "";
 
-    let pasalHTML = pasal.map(p => `
-      <div class="ringkasan-card">
-        <div class="ringkasan-no">Pasal ${p.no}</div>
-        <div class="ringkasan-judul-arab">${p.judulArab}</div>
-        <div class="ringkasan-judul">${p.judul}</div>
-        <div class="ringkasan-isi">${p.ringkasan}</div>
-      </div>
-    `).join("");
+    let pasalHTML = pasal.map(p => {
+      let poinHTML = "";
+      if (p.poinPenting && p.poinPenting.length > 0) {
+        poinHTML = `<ul class="ringkasan-poin">${p.poinPenting.map(pt => `<li>${pt}</li>`).join("")}</ul>`;
+      }
+      let kutipanHTML = "";
+      if (p.kutipan) {
+        kutipanHTML = `<div class="ringkasan-kutipan">💡 <strong>Mutiara Hikmah:</strong> ${p.kutipan}</div>`;
+      }
+
+      return `
+        <div class="ringkasan-card">
+          <div class="ringkasan-no">Pasal ${p.no}</div>
+          <div class="ringkasan-judul-arab">${p.judulArab}</div>
+          <div class="ringkasan-judul">${p.judul}</div>
+          <div class="ringkasan-isi">${p.ringkasan}</div>
+          ${poinHTML}
+          ${kutipanHTML}
+        </div>`;
+    }).join("");
 
     let syaratHTML = `
       <div class="section-title">6 Syarat Mendapat Ilmu</div>
-      <div class="info-box">Dinukil dari syair yang dinisbatkan kepada Imam Syafi'i (pasal 3).</div>
+      <div class="info-box">Dinukil dari syair Sayyidina Ali bin Abi Thalib / Imam Syafi'i (Pasal 3).</div>
       <div class="sifat-rasul-grid">
         ${syarat.map(s => `
           <div class="sifat-rasul-card">
@@ -491,21 +534,34 @@ const App = (() => {
       </div>`;
 
     return `
-      <div class="draft-warning">⚠️ DRAF — Isi belum dicek dengan kitab di kelas</div>
+      <div class="draft-warning">⚠️ DRAF — Materi disusun agar mudah dipahami santri & siap ujian</div>
 
       <div class="ringkasan-card" style="border-left-color: var(--accent)">
         <div class="ringkasan-judul-arab" style="font-size:calc(var(--arab-size) + 2px)">${info.judulArab}</div>
         <div class="ringkasan-judul">${info.judul}</div>
-        <div class="ringkasan-isi">
+        <div class="ringkasan-isi" style="margin-top:6px">
           <strong>Arti:</strong> ${info.artiJudul}<br>
           <strong>Pengarang:</strong> ${info.pengarang} (${info.pengarangArab})<br>
-          <strong>Masa hidup:</strong> ${info.masaHidup}
+          <strong>Masa hidup:</strong> ${info.masaHidup}<br>
+          <div style="margin-top:6px;font-size:.85rem;color:var(--text-light)"><em>${info.tujuan}</em></div>
         </div>
       </div>
 
-      <div class="section-title">13 Pasal</div>
-      ${pasalHTML}
-      ${syaratHTML}`;
+      <a class="card-link" onclick="App.navigate('#/talim/kuis')">
+        <div class="card" style="border-left: 4px solid var(--primary); display:flex; align-items:center; justify-content:space-between; margin-bottom:16px;">
+          <div>
+            <div class="card-title" style="margin-bottom:2px">📝 Kuis Ta'lim Muta'allim</div>
+            <div class="card-desc">15 soal pilihan ganda seputar adab, niat, dan isi 13 pasal</div>
+            ${kuisInfo}
+          </div>
+          <div style="font-size:1.6rem; color:var(--primary); margin-left:12px;">➔</div>
+        </div>
+      </a>
+
+      ${syaratHTML}
+
+      <div class="section-title">Inti 13 Pasal Adab Belajar</div>
+      ${pasalHTML}`;
   }
 
   // ── Coming Soon ────────────────────────────────────────────
